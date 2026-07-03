@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Punaha Milana — Face Search</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy:    #1a2744;
+      --gold:    #f5a623;
+      --gold-dk: #d4891a;
+      --white:   #ffffff;
+      --off:     #f4f6fb;
+      --muted:   #8a95a8;
+      --card-bg: #ffffff;
+      --border:  #e2e8f0;
+      --success: #2ecc71;
+      --radius:  12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--off);
+      color: var(--navy);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--navy);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; }
+
+    .logo-badge {
+      background: var(--gold);
+      color: var(--navy);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 0.65rem;
+      letter-spacing: 0.06em;
+      padding: 4px 8px;
+      border-radius: 6px;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .logo-text {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: 0.05em;
+    }
+
+    .logo-sub { font-size: 0.72rem; color: var(--gold); letter-spacing: 0.03em; font-weight: 500; }
+
+    nav { display: flex; gap: 0.5rem; }
+
+    /* ── Status bar ── */
+    #status-bar {
+      background: var(--navy);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding: 0 2rem;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.6);
+      overflow: hidden;
+      transition: all 0.3s;
+    }
+
+    #status-bar.active { color: rgba(255,255,255,0.9); }
+    #status-bar.done   { color: var(--success); }
+    #status-bar.error  { color: #ff6b6b; }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+
+    #status-bar.active .status-dot { background: var(--gold); animation: pulse 1s ease-in-out infinite; }
+    #status-bar.done   .status-dot { background: var(--success); animation: none; }
+    #status-bar.error  .status-dot { background: #ff6b6b; animation: none; }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* Progress bar inside status bar */
+    #status-progress-wrap {
+      flex: 1;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      overflow: hidden;
+      display: none;
+    }
+
+    #status-progress-fill {
+      height: 100%;
+      background: var(--gold);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+
+    /* Animated scan line when searching (indeterminate) */
+    #status-progress-fill.indeterminate {
+      width: 40% !important;
+      animation: slide 1.4s ease-in-out infinite;
+    }
+
+    @keyframes slide {
+      0%   { transform: translateX(-120%); }
+      100% { transform: translateX(260%); }
+    }
+
+    #status-text { flex: 0 0 auto; white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+    #status-pct  { flex: 0 0 auto; font-family: 'Rajdhani', sans-serif; font-weight: 600; font-size: 0.85rem; color: var(--gold); }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      max-width: 1100px;
+      width: 100%;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem;
+    }
+
+    .page-title {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 0.3rem;
+    }
+
+    .page-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    /* ── Cards ── */
+    .upload-card, .results-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 2px 16px rgba(26,39,68,0.07);
+    }
+
+    .card-header {
+      background: var(--navy);
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .card-header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+
+    .card-header h2 {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--white);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .card-body { padding: 1.25rem; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      border: 2px dashed var(--gold);
+      border-radius: 10px;
+      background: rgba(245,166,35,0.04);
+      text-align: center;
+      padding: 2rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      background: rgba(245,166,35,0.10);
+      border-color: var(--gold-dk);
+    }
+
+    .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    .drop-icon {
+      width: 52px; height: 52px;
+      margin: 0 auto 0.75rem;
+      background: var(--gold);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .drop-icon svg { width: 24px; height: 24px; fill: var(--navy); }
+
+    .drop-label { font-weight: 600; font-size: 0.9rem; color: var(--navy); margin-bottom: 0.25rem; }
+    .drop-hint  { font-size: 0.78rem; color: var(--muted); }
+
+    #preview-wrap { display: none; margin-top: 1rem; border-radius: 8px; overflow: hidden; position: relative; }
+    #preview-wrap img { width: 100%; max-height: 220px; object-fit: cover; display: block; }
+
+    .preview-badge {
+      position: absolute; top: 8px; left: 8px;
+      background: var(--navy); color: var(--gold);
+      font-size: 0.7rem; font-weight: 600;
+      padding: 3px 8px; border-radius: 4px; letter-spacing: 0.05em;
+    }
+
+    .options { margin-top: 1rem; }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--navy);
+      font-weight: 500;
+    }
+
+    .option-row:last-child { border-bottom: none; }
+    .toggle-label { color: var(--muted); font-weight: 400; }
+
+    #search-btn {
+      margin-top: 1.25rem;
+      width: 100%;
+      padding: 0.8rem;
+      background: var(--gold);
+      color: var(--navy);
+      border: none;
+      border-radius: 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    #search-btn:hover:not(:disabled) {
+      background: var(--gold-dk);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(245,166,35,0.4);
+    }
+
+    #search-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── Results ── */
+    .results-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5rem 2rem;
+      text-align: center;
+      color: var(--muted);
+      gap: 1rem;
+    }
+
+    .results-placeholder svg { width: 60px; height: 60px; opacity: 0.25; }
+    .results-placeholder p { font-size: 0.9rem; }
+
+    .matches-list { padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+
+    .match-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--off);
+      transition: all 0.2s;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .match-item:nth-child(1) { animation-delay: 0.05s; }
+    .match-item:nth-child(2) { animation-delay: 0.15s; }
+    .match-item:nth-child(3) { animation-delay: 0.25s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .match-item:hover { border-color: var(--gold); background: rgba(245,166,35,0.04); }
+
+    .rank-badge {
+      min-width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .rank-1 { background: var(--gold); color: var(--navy); }
+    .rank-2 { background: #c0c0c0; color: var(--navy); }
+    .rank-3 { background: #cd7f32; color: var(--white); }
+
+    .match-photo { width: 68px; height: 68px; border-radius: 8px; object-fit: cover; border: 2px solid var(--border); flex-shrink: 0; }
+
+    .match-info { flex: 1; }
+
+    .match-name {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 0.4rem;
+      text-transform: capitalize;
+    }
+
+    .confidence-bar-wrap { display: flex; align-items: center; gap: 0.75rem; }
+
+    .confidence-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+
+    .confidence-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--gold), var(--gold-dk));
+      transition: width 0.8s cubic-bezier(.23,1,.32,1);
+    }
+
+    .confidence-pct {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--gold-dk);
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .match-meta { font-size: 0.75rem; color: var(--muted); margin-top: 0.3rem; }
+
+    .loader-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5rem 2rem;
+      gap: 1rem;
+    }
+
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid var(--border);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loader-text { color: var(--muted); font-size: 0.88rem; text-align: center; }
+
+    .error-box {
+      background: #fff5f5;
+      border: 1px solid #fca5a5;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      color: #c0392b;
+      font-size: 0.85rem;
+      margin: 1.25rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.25rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-badge">PUNAHA<br>MILANA</div>
+    <div>
+      <div class="logo-text">FACE SEARCH</div>
+      <div class="logo-sub">Bridging the Gap from Missing to Found</div>
+    </div>
+  </div>
+</header>
+
+<!-- Live status bar -->
+<div id="status-bar">
+  <div class="status-dot"></div>
+  <div id="status-text">Connecting to server…</div>
+  <div id="status-progress-wrap">
+    <div id="status-progress-fill"></div>
+  </div>
+  <div id="status-pct"></div>
+</div>
+
+<main>
+  <div class="page-title">Identity Match</div>
+  <div class="page-sub">Upload a photo to search the registered database using ArcFace AI recognition</div>
+
+  <div class="layout">
+    <!-- Upload panel -->
+    <div class="upload-card">
+      <div class="card-header">
+        <div class="dot"></div>
+        <h2>Upload Photo</h2>
+      </div>
+      <div class="card-body">
+        <div class="drop-zone" id="drop-zone">
+          <input type="file" id="file-input" accept="image/*" />
+          <div class="drop-icon">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-2 17l-4-4h2.5v-4h3v4H16l-4 4zM13 9V3.5L18.5 9H13z"/></svg>
+          </div>
+          <div class="drop-label">Drop image here or click to browse</div>
+          <div class="drop-hint">JPG, PNG, WEBP · Max 10 MB</div>
+        </div>
+
+        <div id="preview-wrap">
+          <span class="preview-badge">QUERY IMAGE</span>
+          <img id="preview-img" src="" alt="Preview" />
+        </div>
+
+        <div class="options">
+          <div class="option-row">
+            <span>Model</span>
+            <span class="toggle-label">ArcFace</span>
+          </div>
+          <div class="option-row">
+            <span>Top results</span>
+            <span class="toggle-label">3 matches</span>
+          </div>
+          <div class="option-row">
+            <span>Detector</span>
+            <span class="toggle-label">OpenCV</span>
+          </div>
+        </div>
+        <button id="search-btn" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          Search Database
+        </button>
+      </div>
+    </div>
+
+    <!-- Results panel -->
+    <div class="results-card">
+      <div class="card-header">
+        <div class="dot"></div>
+        <h2>Match Results</h2>
+      </div>
+      <div id="results-body">
+        <div class="results-placeholder">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+          <p>Upload a photo and click <strong>Search Database</strong> to find the top 3 identity matches.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Punaha Milana · Powered by ArcFace + DeepFace · For authorized use only</footer>
+
+<script>
+  // ── Element refs ─────────────────────────────────────────────────────────────
+  const fileInput      = document.getElementById('file-input');
+  const dropZone       = document.getElementById('drop-zone');
+  const previewWrap    = document.getElementById('preview-wrap');
+  const previewImg     = document.getElementById('preview-img');
+  const searchBtn      = document.getElementById('search-btn');
+  const resultsBody    = document.getElementById('results-body');
+
+  const statusBar      = document.getElementById('status-bar');
+  const statusText     = document.getElementById('status-text');
+  const statusPct      = document.getElementById('status-pct');
+  const progressWrap   = document.getElementById('status-progress-wrap');
+  const progressFill   = document.getElementById('status-progress-fill');
+
+  let selectedFile = null;
+  let cacheReady   = false;
+
+  // ── Status bar helpers ───────────────────────────────────────────────────────
+  function setStatus(state, text, pct = null) {
+    statusBar.className = state;
+    statusText.textContent = text;
+    if (pct !== null) {
+      progressWrap.style.display = 'block';
+      progressFill.classList.remove('indeterminate');
+      progressFill.style.width = pct + '%';
+      statusPct.textContent = pct + '%';
+    } else {
+      progressWrap.style.display = 'none';
+      statusPct.textContent = '';
+    }
+  }
+
+  function setIndeterminate(text) {
+    statusBar.className = 'active';
+    statusText.textContent = text;
+    progressWrap.style.display = 'block';
+    progressFill.classList.add('indeterminate');
+    progressFill.style.width = '40%';
+    statusPct.textContent = '';
+  }
+
+  function markCacheReady(message) {
+    cacheReady = true;
+    setStatus('done', message, 100);
+    if (selectedFile) searchBtn.disabled = false;
+    setTimeout(() => setStatus('', 'Ready'), 3000);
+  }
+
+  // ── Poll /cache_status on load (fallback for when SSE misses cache_done) ─────
+  async function pollCacheStatus() {
+    try {
+      const r = await fetch('/cache_status');
+      const d = await r.json();
+      if (d.ready) {
+        markCacheReady(`Cache ready — ${d.count} identities loaded.`);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  // Poll every 2 s until ready
+  async function startPolling() {
+    const done = await pollCacheStatus();
+    if (!done) setTimeout(startPolling, 2000);
+  }
+  startPolling();
+
+  // ── SSE connection (live progress during cache build) ────────────────────────
+  function connectSSE() {
+    const es = new EventSource('/status');
+
+    es.onmessage = (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+
+      switch (msg.type) {
+        case 'connected':
+          if (!cacheReady) setStatus('active', 'Connected — building cache…');
+          break;
+        case 'cache_start':
+          setIndeterminate(msg.message);
+          break;
+        case 'cache_progress': {
+          const pct = msg.total ? Math.round((msg.done / msg.total) * 100) : 0;
+          setStatus('active', msg.message, pct);
+          break;
+        }
+        case 'cache_done':
+          markCacheReady(msg.message);
+          break;
+        case 'cache_error':
+          setStatus('error', '⚠ ' + msg.message);
+          break;
+        case 'search_start':
+          setIndeterminate(msg.message);
+          break;
+        case 'search_progress':
+          setIndeterminate(msg.message);
+          break;
+        case 'search_done':
+          setStatus('done', msg.message);
+          setTimeout(() => setStatus('', 'Ready'), 2500);
+          break;
+        case 'search_error':
+          setStatus('error', '⚠ ' + msg.message);
+          break;
+      }
+    };
+
+    es.onerror = () => {
+      if (!cacheReady) setStatus('error', 'Connection lost — retrying…');
+      es.close();
+      setTimeout(connectSSE, 3000);
+    };
+  }
+
+  connectSSE();
+
+  // ── File handling ────────────────────────────────────────────────────────────
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    selectedFile = file;
+    previewImg.src = URL.createObjectURL(file);
+    previewWrap.style.display = 'block';
+    // Enable button regardless of cache state — backend will wait internally
+    searchBtn.disabled = false;
+  }
+
+  // ── Search ───────────────────────────────────────────────────────────────────
+  searchBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    searchBtn.disabled = true;
+    searchBtn.innerHTML = `<div class="spinner" style="width:18px;height:18px;border-width:2px;"></div> Scanning…`;
+
+    resultsBody.innerHTML = `
+      <div class="loader-wrap">
+        <div class="spinner"></div>
+        <div class="loader-text" id="loader-msg">Running ArcFace recognition…</div>
+      </div>`;
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    try {
+      const resp = await fetch('/search', { method: 'POST', body: formData });
+      const data = await resp.json();
+
+      if (data.error) { showError(data.error); return; }
+      renderResults(data.results);
+
+    } catch (err) {
+      showError('Network error: ' + err.message);
+    } finally {
+      searchBtn.disabled = false;
+      searchBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg> Search Database`;
+    }
+  });
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+  function renderResults(results) {
+    if (!results || results.length === 0) {
+      resultsBody.innerHTML = `
+        <div class="results-placeholder">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="opacity:.25"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15H11V11h2v6zm0-8H11V7h2v2z"/></svg>
+          <p>No matches found above the confidence threshold.</p>
+        </div>`;
+      return;
+    }
+
+    const rankColors = ['rank-1','rank-2','rank-3'];
+    const matchTags  = ['Best Match','Close Match','Possible Match'];
+
+    resultsBody.innerHTML = `
+      <div class="matches-list">
+        ${results.map((m, i) => `
+          <div class="match-item">
+            <div class="rank-badge ${rankColors[i]}">${i + 1}</div>
+            <img class="match-photo" src="${m.image}" alt="${m.name}" />
+            <div class="match-info">
+              <div class="match-name">${m.name}</div>
+              <div class="confidence-bar-wrap">
+                <div class="confidence-bar">
+                  <div class="confidence-fill" style="width:${m.confidence}%"></div>
+                </div>
+                <div class="confidence-pct">${m.confidence}%</div>
+              </div>
+              <div class="match-meta">${matchTags[i]} · Rank #${i + 1} · ${m.n_images} training image${m.n_images !== 1 ? 's' : ''}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+  }
+
+  function showError(msg) {
+    resultsBody.innerHTML = `<div class="error-box">⚠ ${msg}</div>`;
+  }
+</script>
+</body>
+</html>
